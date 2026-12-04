@@ -398,7 +398,30 @@ function updateRsvpCounters() {
   });
 }
 
+function renderRsvpZoomAccess() {
+  const preview = document.querySelector('#rsvp-zoom-preview');
+  const isOnsiteInvite = inviteMode === 'full' || inviteMode === 'wedding';
+  const hasLink = Boolean(ONLINE_MEETING_URL.trim());
+  preview.hidden = !isOnsiteInvite || !hasLink
+    || !['線上參加', '無法參加'].includes(selectedRsvpValue('ceremony'));
+  if (!isOnsiteInvite) return;
+  document.querySelector('[data-rsvp-zoom-intro]').textContent = t('rsvp.onlineSuccess');
+  document.querySelectorAll('[data-rsvp-zoom-details]').forEach(element => {
+    element.textContent = t('rsvp.zoomDetails', {
+      opens: i18n.formatWeddingTime('2026-12-26T14:00:00+08:00'),
+      begins: i18n.formatWeddingTime('2026-12-26T14:30:00+08:00'),
+      id: onlineWedding.meetingId.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3'),
+      passcode: onlineWedding.passcode
+    });
+  });
+  const link = document.querySelector('#rsvp-zoom-preview-link');
+  link.textContent = t('online.joinZoom');
+  if (hasLink) link.href = ONLINE_MEETING_URL.trim();
+  else link.removeAttribute('href');
+}
+
 function updateRsvpAttendanceCounts() {
+  renderRsvpZoomAccess();
   const config = RSVP_MODE_CONFIG[inviteMode];
   if (!config || inviteMode === 'online') {
     rsvpCounts.hidden = true;
@@ -457,19 +480,22 @@ function renderRsvpSuccess() {
   rsvpSuccessTitle.textContent = previouslySubmitted
     ? t('rsvp.submittedTitle')
     : (wasUpdated ? t('rsvp.updatedTitle') : t('rsvp.createdTitle'));
-  const isOnlineCeremony = !previouslySubmitted && ((inviteMode === 'online' && selectedRsvpValue('online') === '會參加') || ceremonyAttendance === '線上參加');
+  const offerOnline = previouslySubmitted || ['線上參加', '無法參加'].includes(ceremonyAttendance);
   let successMessage = previouslySubmitted
     ? t('rsvp.received')
     : (wasUpdated
       ? t('rsvp.updatedMessage')
       : t('rsvp.createdMessage'));
 
-  if (isOnlineCeremony) {
+  if (offerOnline) {
     successMessage += `<br><br>${t('rsvp.onlineSuccess')}`;
   }
   rsvpSuccessMessage.innerHTML = successMessage;
 
-  const hasOnlineMeetingLink = isOnlineCeremony && Boolean(ONLINE_MEETING_URL.trim());
+  renderRsvpZoomAccess();
+  const hasOnlineMeetingLink = offerOnline && Boolean(ONLINE_MEETING_URL.trim());
+  document.querySelector('#rsvp-success-zoom-details').hidden = !hasOnlineMeetingLink;
+  rsvpOnlineLink.textContent = t('online.joinZoom');
   rsvpOnlineLink.hidden = !hasOnlineMeetingLink;
   if (hasOnlineMeetingLink) {
     rsvpOnlineLink.href = ONLINE_MEETING_URL.trim();
@@ -2507,6 +2533,7 @@ function syncDynamicLanguage() {
       : translatedMessage;
   }
   if (!rsvpSuccess.hidden) renderRsvpSuccess();
+  renderRsvpZoomAccess();
   renderOnlineDetails();
   renderOnlineMessageLanguage();
   // Mobile utility labels describe the destination language, independent of the current locale.

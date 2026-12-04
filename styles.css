@@ -2702,3 +2702,11 @@ html.motion-enabled .theme-scripture__content.reveal.is-visible { transform: non
 @media (prefers-reduced-motion: reduce) {
   html.motion-enabled .theme-scripture__content.reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* Optional Zoom access for Full / Wedding guests who cannot attend in person. */
+.rsvp-zoom-preview { margin-top: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg-soft); }
+.rsvp-zoom-preview p { margin: 0 0 12px; color: var(--color-text-secondary); font-size: 15px; line-height: 1.7; }
+.rsvp-zoom-details { white-space: pre-line; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.rsvp-zoom-preview .button { min-height: 44px; }
+
+.rsvp-success .rsvp-zoom-details { font-size: 15px; line-height: 1.8; }

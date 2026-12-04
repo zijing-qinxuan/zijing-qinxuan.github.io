@@ -216,6 +216,11 @@
                   <label><input type="radio" name="ceremony" value="無法參加"><span>無法參加</span></label>
                 </div>
                 <p class="rsvp-error" id="rsvp-ceremony-error" data-rsvp-error="ceremony" aria-live="polite"></p>
+                <div class="rsvp-zoom-preview" id="rsvp-zoom-preview" hidden>
+                  <p data-rsvp-zoom-intro></p>
+                  <p class="rsvp-zoom-details" data-rsvp-zoom-details></p>
+                  <a class="button" id="rsvp-zoom-preview-link" target="_blank" rel="noopener noreferrer">加入線上婚禮</a>
+                </div>
               </fieldset>
               <input id="rsvp-ceremony-empty" name="ceremony" type="hidden" value="" disabled>
 
@@ -285,6 +290,7 @@
               <p id="rsvp-success-message">我們已收到您的出席資訊。<br>期待與您一起分享這個重要的日子。</p>
               <p class="rsvp-update-note">回覆完成後，若要更新資料，請使用相同姓名及聯絡電話即可</p>
               <p class="rsvp-contact-note">若想再次確認或需要協助，<br>請透過原邀請的 LINE 訊息聯絡我們。</p>
+              <p class="rsvp-zoom-details" id="rsvp-success-zoom-details" data-rsvp-zoom-details hidden></p>
               <div class="rsvp-success-actions">
                 <a class="button rsvp-online-link" id="rsvp-online-link" target="_blank" rel="noopener noreferrer" hidden>進入線上婚禮</a>
                 <button class="button rsvp-edit" id="rsvp-edit" type="button">修改回覆</button>
