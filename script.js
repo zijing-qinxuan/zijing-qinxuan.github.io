@@ -8,7 +8,6 @@ const onlineWedding = {
 // appends by submissionId (never upserts by name + phone). No backend code is in this repo.
 const ONLINE_MESSAGE_BACKEND_READY = false;
 const ONLINE_MEETING_URL = onlineWedding.zoomUrl;
-const SEAT_LOOKUP_OPEN_AT = "2026-12-19T00:00:00+08:00";
 const SEAT_LOOKUP_DEV_PREVIEW_KEY = "wedding-seat-lookup-preview";
 const RSVP_ENDPOINT =
   "https://script.google.com/macros/s/AKfycbyvs0LurNvxURz_e15WG-ky2d1EFydHfJtbLYkbb1XTk_7Ol1RndFNAQTbcvFQKGwFbKw/exec";
@@ -99,27 +98,13 @@ function debugCarouselLifecycle(label, details = {}) {
   console.debug(`[carousel] ${label}`, details);
 }
 
-function getSeatLookupOpenTimestamp() {
-  return new Date(SEAT_LOOKUP_OPEN_AT).getTime();
-}
-
-function getSeatLookupEvaluationTime() {
-  const actualTime = Date.now();
-  if (!isLocalDevelopmentHost()) return actualTime;
-
+function isSeatLookupOpen() {
+  if (!isLocalDevelopmentHost()) return true;
   try {
-    const previewState = window.sessionStorage.getItem(SEAT_LOOKUP_DEV_PREVIEW_KEY);
-    if (previewState === 'before') return getSeatLookupOpenTimestamp() - 60000;
-    if (previewState === 'open') return getSeatLookupOpenTimestamp();
+    return sessionStorage.getItem(SEAT_LOOKUP_DEV_PREVIEW_KEY) !== 'before';
   } catch {
-    return actualTime;
+    return true;
   }
-
-  return actualTime;
-}
-
-function isSeatLookupOpen(now = Date.now()) {
-  return now >= getSeatLookupOpenTimestamp();
 }
 
 function formatSeatLookupOpenDate() {
@@ -132,7 +117,7 @@ document.querySelectorAll('[data-seat-lookup-open-date]').forEach((element) => {
 
 function initializeSeatLookupAvailability() {
   if (inviteMode !== 'full') return;
-  const lookupIsOpen = isSeatLookupOpen(getSeatLookupEvaluationTime());
+  const lookupIsOpen = isSeatLookupOpen();
   seatLookupUnavailable.hidden = lookupIsOpen;
   seatingDescription.hidden = !lookupIsOpen;
   seatLookupOpenContent.forEach((element) => {
@@ -1362,11 +1347,37 @@ document.querySelectorAll('.faq-list details').forEach((details) => {
   details.addEventListener('toggle', syncExpandedState);
 });
 
-const seatData = {
-  '王小明': { table: 'A12', guests: '2 位', meal: '一般餐' },
-  '林美玲': { table: 'B08', guests: '1 位', meal: '素食' },
-  '陳大華': { table: 'C05', guests: '4 位', meal: '一般餐' }
-};
+// Match the staff directory: full names and aliases first, then partial matches.
+const seatDirectory = (() => {
+  const normalize = (value) => value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+
+  function prepare(guests) {
+    if (!Array.isArray(guests) || !guests.length || guests.some((guest) =>
+      typeof guest?.name !== "string" || !guest.name.trim() || typeof guest.alias !== "string" ||
+      !Number.isSafeInteger(guest.table) || guest.table < 1 ||
+      !Number.isSafeInteger(guest.companions) || guest.companions < 0)) {
+      throw new Error("座位名單格式錯誤");
+    }
+    return guests.map((guest) => ({
+      guest,
+      terms: [guest.name, guest.alias, ...guest.alias.split(/[、,，;；/／]+/u)].map(normalize).filter(Boolean)
+    }));
+  }
+
+  function search(guests, value) {
+    const term = normalize(value);
+    if (!term) return [];
+    const exact = [];
+    const partial = [];
+    for (const { guest, terms } of guests) {
+      if (terms.includes(term)) exact.push(guest);
+      else if (terms.some((name) => name.includes(term))) partial.push(guest);
+    }
+    return exact.concat(partial);
+  }
+
+  return { prepare, search };
+})();
 
 const seatSearch = document.querySelector('#seat-search');
 const guestNameInput = document.querySelector('#guest-name');
@@ -1374,94 +1385,96 @@ const lookupResult = document.querySelector('#lookup-result');
 const lookupHint = document.querySelector('#lookup-hint');
 const lookupButton = seatSearch.querySelector('.lookup-button');
 const lookupButtonLabel = lookupButton.querySelector('.button-label');
-let lookupTimer;
-let lookupState = null;
+let seatIndex;
+let seatLoading = false;
+let seatError = false;
 
-function revealLookupResult(type) {
-  lookupResult.className = `lookup-result ${type}`;
-  void lookupResult.offsetWidth;
-  lookupResult.classList.add('show');
-
-  requestAnimationFrame(() => {
-    const bounds = lookupResult.getBoundingClientRect();
-    if (bounds.top < header.offsetHeight || bounds.bottom > window.innerHeight) {
-      lookupResult.scrollIntoView({ behavior: reducedMotionQuery.matches ? 'auto' : 'smooth', block: 'center' });
-    }
-  });
+function seatText(tag, className, text) {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  return element;
 }
 
-function showSeatResult(name, seat, reveal = true) {
-  lookupResult.innerHTML = `
-    <p class="result-welcome"></p>
-    <h3 class="result-name"></h3>
-    <p class="table-number"></p>
-    <div class="result-rule" aria-hidden="true"></div>
-    <p class="guest-count"></p>
-    <p class="result-closing">期待與您共度美好時光</p>
-    <p class="special-meal" hidden></p>`;
-  lookupResult.querySelector('.result-welcome').textContent = t('seating.welcome');
-  lookupResult.querySelector('.result-name').textContent = name;
-  lookupResult.querySelector('.table-number').textContent = t('seating.table', { table: seat.table });
-  const guestCount = String(seat.guests).match(/\d+/)?.[0] ?? seat.guests;
-  lookupResult.querySelector('.guest-count').textContent = t('seating.guests', { guests: guestCount });
-  lookupResult.querySelector('.result-closing').textContent = t('seating.closing');
-  if (seat.meal !== '一般餐') {
-    const specialMeal = lookupResult.querySelector('.special-meal');
-    const meal = seat.meal === '素食' ? t('seating.vegetarianMeal') : seat.meal;
-    specialMeal.textContent = t('seating.specialMeal', { meal });
-    specialMeal.hidden = false;
+function renderSeatMatches() {
+  const query = guestNameInput.value.trim();
+  lookupResult.replaceChildren();
+  lookupResult.className = 'lookup-result';
+  if (!query || seatLoading) return;
+  if (seatError) {
+    lookupResult.classList.add('not-found', 'show');
+    lookupResult.textContent = t('seating.loadError');
+    return;
   }
-  lookupState = { type: 'success', name, seat };
-  if (reveal) revealLookupResult('success');
-  else lookupResult.className = 'lookup-result success show';
-}
-
-function showNotFound(reveal = true) {
-  lookupResult.innerHTML = `
-    <span class="not-found-icon" aria-hidden="true"></span>
-    <h3 class="not-found-title">${t('seating.notFoundTitle')}</h3>
-    <p class="not-found-copy">${t('seating.notFound')}</p>`;
-  lookupState = { type: 'not-found' };
-  if (reveal) revealLookupResult('not-found');
-  else lookupResult.className = 'lookup-result not-found show';
+  if (!seatIndex) return;
+  const matches = seatDirectory.search(seatIndex, query);
+  if (!matches.length) {
+    lookupResult.classList.add('not-found', 'show');
+    lookupResult.innerHTML = '<h3 class="not-found-title"></h3><p class="not-found-copy"></p>';
+    lookupResult.querySelector('h3').textContent = t('seating.notFoundTitle');
+    lookupResult.querySelector('p').innerHTML = t('seating.notFound');
+    return;
+  }
+  lookupResult.classList.add('success', 'show');
+  const single = matches.length === 1;
+  lookupResult.classList.toggle('multiple', !single);
+  lookupResult.append(seatText('p', 'result-welcome', single ? t('seating.welcome') :
+    t('seating.matches', { count: matches.length })));
+  for (const guest of matches) {
+    const row = document.createElement('div');
+    row.className = 'seat-match';
+    row.append(seatText('h3', 'result-name', guest.name),
+      seatText('p', 'table-number', t('seating.table', { table: guest.table })));
+    row.append(seatText('p', 'guest-count', t('seating.guests', {
+      companions: guest.companions, total: guest.companions + 1
+    })));
+    lookupResult.append(row);
+  }
+  if (single) lookupResult.append(seatText('p', 'result-closing', t('seating.closing')));
 }
 
 function setLookupLoading(loading) {
+  seatLoading = loading;
   lookupButton.disabled = loading;
-  lookupButton.classList.toggle('loading', loading);
-  lookupButtonLabel.textContent = loading ? t('seating.loading') : t('seating.lookup');
+  lookupButtonLabel.textContent = t(loading ? 'seating.loading' : 'seating.lookup');
   seatSearch.setAttribute('aria-busy', String(loading));
+}
+
+async function findSeats(submitted = false) {
+  if (inviteMode !== 'full' || seatSearch.hidden) return;
+  const empty = !guestNameInput.value.trim();
+  lookupHint.classList.toggle('show', empty && submitted);
+  if (empty && submitted) guestNameInput.focus();
+  if (!empty && !seatIndex && !seatLoading && (!seatError || submitted)) {
+    setLookupLoading(true);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch('assets/seating.json', { cache: 'no-store', signal: controller.signal });
+      if (!response.ok) throw new Error('Seat list unavailable');
+      seatIndex = seatDirectory.prepare(await response.json());
+      seatError = false;
+    } catch {
+      seatError = true;
+    } finally {
+      clearTimeout(timeout);
+      setLookupLoading(false);
+    }
+  }
+  renderSeatMatches();
+  if (submitted && lookupResult.classList.contains('show')) {
+    lookupResult.scrollIntoView({ behavior: reducedMotionQuery.matches ? 'auto' : 'smooth', block: 'nearest' });
+  }
 }
 
 seatSearch.addEventListener('submit', (event) => {
   event.preventDefault();
-  const name = guestNameInput.value.trim();
-  clearTimeout(lookupTimer);
-
-  if (!name) {
-    setLookupLoading(false);
-    lookupResult.className = 'lookup-result';
-    lookupResult.replaceChildren();
-    lookupHint.classList.add('show');
-    guestNameInput.focus();
-    return;
-  }
-
-  lookupHint.classList.remove('show');
-  lookupResult.className = 'lookup-result';
-  setLookupLoading(true);
-
-  lookupTimer = window.setTimeout(() => {
-    const seat = seatData[name];
-    if (seat) showSeatResult(name, seat);
-    else showNotFound();
-    setLookupLoading(false);
-  }, 500);
+  findSeats(true);
 });
-
-guestNameInput.addEventListener('input', () => {
-  if (guestNameInput.value.trim()) lookupHint.classList.remove('show');
+guestNameInput.addEventListener('input', event => {
+  if (!event.isComposing) findSeats();
 });
+guestNameInput.addEventListener('compositionend', () => findSeats());
 
 document.querySelectorAll('.image-shell img').forEach((image) => {
   const markLoaded = () => {
@@ -2546,9 +2559,8 @@ function syncDynamicLanguage() {
     mobileLanguageButtons.find((button) => button.dataset.languageOption !== i18n.getLanguage()).focus({ preventScroll: true });
   }
   setMenu(menuButton.getAttribute('aria-expanded') === 'true');
-  setLookupLoading(lookupButton.classList.contains('loading'));
-  if (lookupState?.type === 'success') showSeatResult(lookupState.name, lookupState.seat, false);
-  else if (lookupState?.type === 'not-found') showNotFound(false);
+  setLookupLoading(seatLoading);
+  renderSeatMatches();
   syncGalleryLanguage();
   initializeQuickNavScrollSpy();
   requestScrollUpdate();

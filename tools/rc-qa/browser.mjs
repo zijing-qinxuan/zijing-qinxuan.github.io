@@ -258,8 +258,12 @@ if(process.argv.includes('--extra')) {
  mode='error';await ev(`document.querySelector('#rsvp-edit').click()`);await submit();await until(`!rsvpSubmitting && !!document.querySelector('#rsvp-submit-error').textContent`);assert.equal(await ev(`document.querySelector('#rsvp-form').hidden`),false);log('backend error restores form');
  await ev(`window.__nativeLocalHost=isLocalDevelopmentHost;isLocalDevelopmentHost=()=>true`);await submit();assert.equal(await ev('__posts.length'),3);assert.ok(await ev(`document.querySelector('#rsvp-submit-error').textContent.includes('Local previews')`));await ev('isLocalDevelopmentHost=__nativeLocalHost');log('local preview blocks production POST');
  pending=99;await submit();await until('rsvpSubmitting');await ev(`finishRsvpWithErrorKey('rsvp.statusTimeout')`);assert.equal(await ev('activeRsvpJsonpRequests.size'),0);assert.equal(await ev('rsvpSubmitting'),false);log('timeout cleanup and retry state');
- assert.equal(await ev(`isSeatLookupOpen(Date.parse('2026-12-19T00:00:00+08:00')-1)`),false);assert.equal(await ev(`isSeatLookupOpen(Date.parse('2026-12-19T00:00:00+08:00'))`),true);log('seat opening exact Taipei boundary');
- await ev(`window.__nativeLocalHost=isLocalDevelopmentHost;isLocalDevelopmentHost=()=>true;sessionStorage.setItem(SEAT_LOOKUP_DEV_PREVIEW_KEY,'open');initializeSeatLookupAvailability();document.querySelector('#guest-name').value='王小明';document.querySelector('#seat-search').requestSubmit()`);await until(`document.querySelector('#lookup-result').textContent.includes('A12')`);await ev(`isLocalDevelopmentHost=__nativeLocalHost`);log('unchanged sample seat lookup');
+ const directory=JSON.parse(await fs.readFile(path.join(root,'assets/seating.json'),'utf8'));
+ const guest=directory.find(entry=>entry.alias)||directory[0];
+ await ev(`document.querySelector('#guest-name').value=${JSON.stringify(guest.alias||guest.name)};document.querySelector('#seat-search').requestSubmit()`);
+ await until(`!!document.querySelector('#lookup-result .seat-match')`);
+ assert.equal(await ev(`document.querySelector('.seat-match .result-name').textContent`),guest.name);
+ assert.equal(await ev(`document.querySelector('.seat-match .table-number').textContent`),`第 ${guest.table} 桌`);log('full invitation seating lookup');
  await ev(`localStorage.setItem(RSVP_STORAGE_KEY,JSON.stringify({invite:'full',name:'RC stored'}));window.__revisit=true`);
  // Simulate the stored-return initialization directly, with the same path invoked at startup.
  await ev(`const stored=readStoredRsvp();rsvpName.value=stored.name;showRsvpSuccess(true)`);assert.equal(await ev(`document.querySelector('#rsvp-success').hidden`),false);log('stored RSVP state');

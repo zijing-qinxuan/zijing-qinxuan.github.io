@@ -692,7 +692,7 @@ html.motion-enabled .hero-image { will-change: transform, opacity; }
 .loading-spinner { display: none; width: 14px; height: 14px; border: 1.5px solid var(--color-inverse-55); border-top-color: var(--color-text-inverse); border-radius: 50%; animation: lookup-spin .7s linear infinite; }
 .lookup-button.loading .loading-spinner { display: block; }
 .lookup-result { display: none; width: min(680px, 100%); margin: 42px auto 0; border-radius: var(--card-radius-lg); text-align: center; }
-.lookup-result.show { display: block; animation: result-in .5s ease-out both; }
+.lookup-result.show { display: block;  }
 .lookup-result.not-found { padding: 50px 42px; color: var(--color-text-primary); background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-sm); }
 .not-found-icon { position: relative; display: block; width: 48px; height: 48px; margin: 0 auto 22px; border: 1px solid var(--gold); border-radius: 50%; }
 .not-found-icon::before, .not-found-icon::after { content: ""; position: absolute; background: var(--gold); }
@@ -709,6 +709,13 @@ html.motion-enabled .hero-image { will-change: transform, opacity; }
 .guest-count { margin: 0; color: var(--navy); font-size: clamp(19px, 2.5vw, 24px); letter-spacing: .08em; }
 .result-closing { margin: 27px 0 0; color: var(--navy-muted); font-size: 14px; letter-spacing: .08em; }
 .special-meal { margin: 17px 0 0; color: var(--gold); font-size: 14px; letter-spacing: .05em; }
+.seat-match { overflow-wrap: anywhere; }
+.seat-match .table-number { font-size: clamp(32px, 8vw, 56px); line-height: 1.25; }
+.seat-match .guest-count { margin-top: 10px; font-size: 16px; letter-spacing: normal; }
+.multiple .seat-match { padding-block: 16px; }
+.multiple .seat-match + .seat-match { border-top: 1px solid var(--color-border); }
+.multiple .result-name { margin-bottom: 6px; font-size: 20px; }
+.multiple .table-number { font-size: 25px; }
 @keyframes lookup-spin { to { transform: rotate(360deg); } }
 @keyframes result-in { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 

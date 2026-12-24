@@ -81,7 +81,8 @@ const translations = {
     seating: {
       date: '2026 年 12 月 19 日', deadline: '2026 年 11 月 1 日',
       loading: '查詢中...', lookup: '查詢座位', welcome: '歡迎蒞臨', closing: '期待與您共度美好時光',
-      table: '{table} 桌', guests: '{guests}賓客', specialMeal: '※ 已安排{meal}',
+      matches: '找到 {count} 位賓客', loadError: '無法載入座位名單，請確認網路後再按查詢座位。',
+      table: '第 {table} 桌', guests: '同行 {companions} 人・合計 {total} 人', specialMeal: '※ 已安排{meal}',
       regularMeal: '一般餐', vegetarianMeal: '素食',
       notFoundTitle: '很抱歉', notFound: '目前找不到您的座位資訊。<br>請確認姓名是否與喜帖相同，<br>或向現場接待人員詢問。'
     },
@@ -178,7 +179,8 @@ const translations = {
     seating: {
       date: 'December 19, 2026', deadline: 'November 1, 2026',
       loading: 'Searching…', lookup: 'Look Up My Table', welcome: 'Welcome', closing: 'We look forward to celebrating with you',
-      table: 'Table {table}', guests: '{guests} guests', specialMeal: '※ {meal} arranged',
+      matches: '{count} guests found', loadError: 'Could not load the seating list. Check your connection and try again.',
+      table: 'Table {table}', guests: 'Accompanying guests: {companions} · Total: {total}', specialMeal: '※ {meal} arranged',
       regularMeal: 'regular meals', vegetarianMeal: 'vegetarian meals',
       notFoundTitle: 'We’re sorry', notFound: 'We could not find your table information.<br>Please make sure the name matches your invitation,<br>or ask our reception team for assistance.'
     },
@@ -262,7 +264,7 @@ const englishPhrases = {
   '婚宴期間服務人員會到桌邊協助辦理停車消磁，無需自行處理。': 'During the banquet, staff will visit your table to validate your parking ticket.',
   '開啟導航': 'Open Directions', '戶外平面停車場': 'Outdoor Parking', '車位較多，步行約 2～3 分鐘即可抵達會館。': 'More spaces are available here, about a 2–3 minute walk from the venue.',
   '離場前請至櫃檯報車號，由工作人員協助辦理停車消磁。': 'Before leaving, please provide your license plate number at the front desk for parking validation.',
-  '歡迎蒞臨我們的婚禮': 'Welcome to our wedding', '請輸入您的姓名即可快速查詢桌位。': 'Enter your name to look up your table.', '座位查詢尚未開放': 'Table Lookup Is Not Yet Available',
+  '歡迎蒞臨我們的婚禮': 'Welcome to our wedding', '輸入姓名、別名或部分文字即可查詢桌次。': 'Enter all or part of your name or nickname to find your table.', '座位查詢尚未開放': 'Table Lookup Is Not Yet Available',
   '座位資訊將於': 'Table information will be available on', '開放查詢。': '.', '賓客姓名': 'Guest Name', '請先輸入姓名。': 'Please enter your name first.', '查詢座位': 'Look Up My Table',
   '想和你分享，我們最喜歡的幾張婚紗照。': 'A few of our favorite wedding portraits.',
   '分享婚宴中的美好時刻': 'Share Your Favorite Banquet Moments', '如果您在婚宴當天拍下了照片或影片，': 'If you capture photos or videos during the banquet,',
